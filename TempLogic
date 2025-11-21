@@ -1,0 +1,93 @@
+#include <Wire.h>                 // Підключення бібліотеки для роботи з інтерфейсом I2C
+#include <LiquidCrystal_I2C.h>    // Бібліотека для LCD-дисплея з інтерфейсом I2C
+
+// Створення об’єкта LCD: адреса 0x20, 16 колонок, 2 рядки
+LiquidCrystal_I2C lcd(0x20, 16, 2);
+
+// Піни RGB-світлодіода
+int red = 9;
+int green = 10;
+int blue = 11;
+
+// Змінна для зберігання значення температури
+int Temperature;
+
+void setup()
+{
+  lcd.init();          // Ініціалізація LCD-дисплея
+  lcd.backlight();     // Увімкнення підсвічування дисплея
+  
+  pinMode(12, OUTPUT);   // Пін для бузера (п’єзо-динаміка)
+  pinMode(red, OUTPUT);  // Пін червоного каналу світлодіода
+  pinMode(green, OUTPUT);// Пін зеленого каналу
+  pinMode(blue, OUTPUT); // Пін синього каналу
+
+  Serial.begin(9600);    // Старт послідовного порту для моніторингу
+}
+
+// Функція встановлення кольору RGB-світлодіода
+void show(int r, int g, int b)
+{
+  analogWrite(red, r);     // Яскравість червоного каналу
+  analogWrite(green, g);   // Яскравість зеленого каналу
+  analogWrite(blue, b);    // Яскравість синього каналу
+}
+
+// Очищення першого рядка LCD перед виведенням нового тексту
+void refreshText()
+{
+  lcd.setCursor(0, 0);       // Позиція курсора на початку рядка
+  lcd.print("               "); // Стерти рядок пробілами
+  lcd.setCursor(0, 0);       // Повернути курсор назад
+}
+
+void loop()
+{
+  // Зчитування аналогового значення температурного сенсора (TMP36)
+  Temperature = analogRead(0);
+
+  // Перетворення значення АЦП у діапазон температур (-49...451 °C)
+  Temperature = map(Temperature, 0, 1023, -49, 451);
+
+  // Перевірка температурних діапазонів
+  if (Temperature < 0) {
+    show(0, 255, 0);            // Встановлення зеленого кольору (низька температура)
+    refreshText();
+    lcd.print("Temp. is low:"); // Виведення повідомлення
+
+    // Аварійний звуковий сигнал (низька температура)
+    tone(12, 500);
+    delay(100);
+    tone(12, 300);
+    delay(200);
+    noTone(12);
+  }
+  else if (Temperature >= 0 && Temperature < 70) {
+    show(0, 0, 255);           // Синій колір (нормальна температура)
+    refreshText();
+    lcd.print("Temp. is norm:");
+  }
+  else if (Temperature >= 70) {
+    show(255, 0, 0);           // Червоний колір (висока температура)
+    refreshText();
+    lcd.print("Temp. is high:");
+
+    // Аварійний сигнал для високої температури
+    tone(12, 300);
+    delay(100);
+    tone(12, 500);
+    delay(200);
+    noTone(12);
+  }
+
+  // Оновлення другого рядка LCD: виведення числа температури
+  lcd.setCursor(0, 1);
+  lcd.print("     ");          // Очищення рядка
+  lcd.setCursor(0, 1);
+  lcd.print(Temperature);      // Відображення значення температури
+  lcd.print(" C");             // Додавання позначення градусів Цельсія
+
+  // Надсилання даних у Serial Monitor
+  Serial.print("Temperature: ");
+  Serial.println(Temperature);
+}
